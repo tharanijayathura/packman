@@ -1,12 +1,13 @@
 import java.awt.*;
-import java.awt.event.*;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import javax.swing.*;
 
-public class PacMan extends JPanel implements ActionListener, KeyListener {
+public class PacMan extends JPanel {
     class Block {
         int x;
         int y;
@@ -15,7 +16,6 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
         Image image;
         int startX;
         int startY;
-        boolean isPowerPellet;
 
         Block(Image image, int x, int y, int width, int height) {
             this.image = image;
@@ -25,7 +25,6 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
             this.height = height;
             this.startX = x;
             this.startY = y;
-            this.isPowerPellet = false;
         }
     }
 
@@ -35,16 +34,14 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
         Image normalImage;
         Image scaredImage;
         boolean isScared;
-        char ghostType;
 
-        Ghost(Image normalImage, Image scaredImage, int x, int y, char type) {
+        Ghost(Image normalImage, Image scaredImage, int x, int y) {
             super(normalImage, x, y, 32, 32);
             this.normalImage = normalImage;
             this.scaredImage = scaredImage;
             this.dx = 0;
             this.dy = 0;
             this.isScared = false;
-            this.ghostType = type;
         }
     }
 
@@ -105,15 +102,39 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
     private boolean gameOver = false;
     private boolean gameWon = false;
     private int scaredTimer = 0;
-    private int animationCounter = 0;
 
-    private javax.swing.Timer gameTimer;
+    private final javax.swing.Timer gameTimer;
+    private final KeyAdapter keyAdapter = new KeyAdapter() {
+        @Override
+        public void keyPressed(KeyEvent e) {
+            switch (e.getKeyCode()) {
+                case KeyEvent.VK_LEFT, KeyEvent.VK_A -> {
+                    pacmanDx = -tileSize / 4;
+                    pacmanDy = 0;
+                }
+                case KeyEvent.VK_RIGHT, KeyEvent.VK_D -> {
+                    pacmanDx = tileSize / 4;
+                    pacmanDy = 0;
+                }
+                case KeyEvent.VK_UP, KeyEvent.VK_W -> {
+                    pacmanDx = 0;
+                    pacmanDy = -tileSize / 4;
+                }
+                case KeyEvent.VK_DOWN, KeyEvent.VK_S -> {
+                    pacmanDx = 0;
+                    pacmanDy = tileSize / 4;
+                }
+                default -> {
+                }
+            }
+        }
+    };
 
     PacMan() {
         setPreferredSize(new Dimension(boardWidth, boardHeight));
         setBackground(Color.BLACK);
         setFocusable(true);
-        addKeyListener(this);
+        addKeyListener(keyAdapter);
 
         // Load images
         try {
@@ -136,11 +157,11 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
 
         loadMap();
 
-        gameTimer = new javax.swing.Timer(100, this);
+        gameTimer = new javax.swing.Timer(100, e -> tick());
         gameTimer.start();
     }
 
-    public void loadMap() {
+    private void loadMap() {
         walls = new HashSet<>();
         foods = new HashSet<>();
         powerPellets = new HashSet<>();
@@ -154,34 +175,22 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
                 int y = r * tileSize;
 
                 switch (tileMapChar) {
-                    case 'X':
-                        walls.add(new Block(wallImage, x, y, tileSize, tileSize));
-                        break;
-                    case 'O':
+                    case 'X' -> walls.add(new Block(wallImage, x, y, tileSize, tileSize));
+                    case 'O' -> {
                         Block powerPellet = new Block(powerFoodImage, x, y, tileSize, tileSize);
-                        powerPellet.isPowerPellet = true;
                         powerPellets.add(powerPellet);
-                        break;
-                    case 'P':
-                        pacman = new Block(pacmanRightImage, x, y, tileSize, tileSize);
-                        break;
-                    case 'r':
-                        ghosts.add(new Ghost(redGhostImage, scaredGhostImage, x, y, 'r'));
-                        break;
-                    case 'b':
-                        ghosts.add(new Ghost(blueGhostImage, scaredGhostImage, x, y, 'b'));
-                        break;
-                    case 'p':
-                        ghosts.add(new Ghost(pinkGhostImage, scaredGhostImage, x, y, 'p'));
-                        break;
-                    case 'o':
-                        ghosts.add(new Ghost(orangeGhostImage, scaredGhostImage, x, y, 'o'));
-                        break;
-                    case ' ':
-                        // Empty space - add food
+                    }
+                    case 'P' -> pacman = new Block(pacmanRightImage, x, y, tileSize, tileSize);
+                    case 'r' -> ghosts.add(new Ghost(redGhostImage, scaredGhostImage, x, y));
+                    case 'b' -> ghosts.add(new Ghost(blueGhostImage, scaredGhostImage, x, y));
+                    case 'p' -> ghosts.add(new Ghost(pinkGhostImage, scaredGhostImage, x, y));
+                    case 'o' -> ghosts.add(new Ghost(orangeGhostImage, scaredGhostImage, x, y));
+                    case ' ' -> {
                         Block food = new Block(cherryImage, x, y, tileSize / 2, tileSize / 2);
                         foods.add(food);
-                        break;
+                    }
+                    default -> {
+                    }
                 }
             }
         }
@@ -407,47 +416,10 @@ public class PacMan extends JPanel implements ActionListener, KeyListener {
         }
     }
 
-    @Override
-    public void actionPerformed(ActionEvent e) {
-        animationCounter++;
+    private void tick() {
         movePacman();
         moveGhosts();
         repaint();
-    }
-
-    @Override
-    public void keyPressed(KeyEvent e) {
-        int key = e.getKeyCode();
-        switch (key) {
-            case KeyEvent.VK_LEFT:
-            case KeyEvent.VK_A:
-                pacmanDx = -tileSize / 4;
-                pacmanDy = 0;
-                break;
-            case KeyEvent.VK_RIGHT:
-            case KeyEvent.VK_D:
-                pacmanDx = tileSize / 4;
-                pacmanDy = 0;
-                break;
-            case KeyEvent.VK_UP:
-            case KeyEvent.VK_W:
-                pacmanDx = 0;
-                pacmanDy = -tileSize / 4;
-                break;
-            case KeyEvent.VK_DOWN:
-            case KeyEvent.VK_S:
-                pacmanDx = 0;
-                pacmanDy = tileSize / 4;
-                break;
-        }
-    }
-
-    @Override
-    public void keyReleased(KeyEvent e) {
-    }
-
-    @Override
-    public void keyTyped(KeyEvent e) {
     }
 }
 
